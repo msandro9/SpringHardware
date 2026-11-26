@@ -1,0 +1,5 @@
+CREATE TABLE Hardware (
+    id IDENTITY PRIMARY KEY,
+    name VARCHAR(50) NOT NULL,
+    price BIGINT NOT NULL
+);
