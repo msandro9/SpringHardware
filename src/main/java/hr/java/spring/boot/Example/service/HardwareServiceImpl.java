@@ -2,7 +2,8 @@ package hr.java.spring.boot.Example.service;
 
 import hr.java.spring.boot.Example.domain.Hardware;
 import hr.java.spring.boot.Example.dto.HardwareDTO;
-import hr.java.spring.boot.Example.repository.HardwareRepository;
+import hr.java.spring.boot.Example.repository.SpringDataHardwareRepository;
+import hr.java.spring.boot.Example.repository.SpringDataTypeRepository;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -12,59 +13,68 @@ import java.util.Optional;
 @Service
 @AllArgsConstructor
 public class HardwareServiceImpl implements HardwareService {
-    private HardwareRepository hardwareRepository;
+    private SpringDataHardwareRepository hardwareRepository;
+    private SpringDataTypeRepository typeRepository;
 
     @Override
     public List<Hardware> getAllHardware() {
-        return hardwareRepository.getAllHardware();
+        return hardwareRepository.findAll();
     }
 
     @Override
     public Hardware getHardwareById(int id) {
-        return hardwareRepository.filterHardwareById(id);
+        return hardwareRepository.findById((long) id).orElse(null);
     }
 
     @Override
     public Integer saveNewHardware(HardwareDTO hardwareDTO) {
-        return hardwareRepository.saveNewHardware(convertHardwareDtoToHardware(hardwareDTO));
+        Hardware saved = hardwareRepository.save(convertHardwareDtoToHardware(hardwareDTO));
+        return saved.getId().intValue();
     }
 
     @Override
     public Optional<HardwareDTO> updateHardware(HardwareDTO hardwareDTO, Integer id) {
-        Optional<Hardware> updatedHardwareOptional = hardwareRepository.updateHardware(convertHardwareDtoToHardware(hardwareDTO), id);
-
-        if (updatedHardwareOptional.isPresent()) {
-            return Optional.of(convertHardwareToHardwareDto(updatedHardwareOptional.get()));
-        }
-
-        return Optional.empty();
+        return hardwareRepository.findById(id.longValue())
+                .map(existing -> {
+                    Hardware updated = convertHardwareDtoToHardware(hardwareDTO);
+                    updated.setId(existing.getId());
+                    return convertHardwareToHardwareDto(hardwareRepository.save(updated));
+                });
     }
 
     @Override
     public boolean deleteHardwareById(Integer id) {
-        return hardwareRepository.deleteArticleById(id);
+        if (!hardwareRepository.existsById(id.longValue())) {
+            return false;
+        }
+        hardwareRepository.deleteById(id.longValue());
+        return true;
     }
 
     @Override
     public boolean hardwareByIdExists(Integer id) {
-        return getHardwareById(id) != null;
+        return hardwareRepository.existsById(id.longValue());
     }
 
-    private Hardware convertHardwareDtoToHardware(HardwareDTO hardwareDTO) {
+    private Hardware convertHardwareDtoToHardware(HardwareDTO dto) {
         Hardware hardware = new Hardware();
-        hardware.setId(hardwareDTO.getId());
-        hardware.setName(hardwareDTO.getName());
-        hardware.setPrice(hardwareDTO.getPrice());
-
+        hardware.setId(dto.getId());
+        hardware.setName(dto.getName());
+        hardware.setPrice(dto.getPrice());
+        if (dto.getTypeId() != null) {
+            hardware.setHardwareType(typeRepository.findById(dto.getTypeId()).orElse(null));
+        }
         return hardware;
     }
 
     private HardwareDTO convertHardwareToHardwareDto(Hardware hardware) {
-        HardwareDTO hardwareDTO = new HardwareDTO();
-        hardwareDTO.setId(hardware.getId());
-        hardwareDTO.setName(hardware.getName());
-        hardwareDTO.setPrice(hardware.getPrice());
-
-        return hardwareDTO;
+        HardwareDTO dto = new HardwareDTO();
+        dto.setId(hardware.getId());
+        dto.setName(hardware.getName());
+        dto.setPrice(hardware.getPrice());
+        if (hardware.getHardwareType() != null) {
+            dto.setTypeId(hardware.getHardwareType().getId());
+        }
+        return dto;
     }
 }

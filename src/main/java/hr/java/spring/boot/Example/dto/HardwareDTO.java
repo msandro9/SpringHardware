@@ -19,4 +19,6 @@ public class HardwareDTO {
     @NotNull(message = "Hardware price cannot be null")
     @PositiveOrZero(message = "Hardware price must be positive or zero")
     long price;
+
+    private Long typeId;
 }
