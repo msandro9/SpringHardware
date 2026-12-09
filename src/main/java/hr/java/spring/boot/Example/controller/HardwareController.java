@@ -4,14 +4,13 @@ import hr.java.spring.boot.Example.domain.Hardware;
 import hr.java.spring.boot.Example.dto.HardwareDTO;
 import hr.java.spring.boot.Example.service.HardwareService;
 import lombok.AllArgsConstructor;
-import org.apache.coyote.Response;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/hardware")
@@ -26,23 +25,31 @@ public class HardwareController {
 
     @GetMapping("/{id}")
     public ResponseEntity<Hardware> getHardwareById(@PathVariable int id) {
-        return ResponseEntity.ok(hardwareService.getHardwareById(id));
+        Hardware hardware = hardwareService.getHardwareById(id);
+        if (hardware == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Hardware with id " + id + " not found");
+        }
+        return ResponseEntity.ok(hardware);
     }
 
     @PostMapping("/new")
-    public ResponseEntity<?> saveNewHardware(@Validated @RequestBody HardwareDTO hardwareDTO) {
-        hardwareService.saveNewHardware(hardwareDTO);
-        return new ResponseEntity<>(HttpStatus.CREATED);
+    public ResponseEntity<HardwareDTO> saveNewHardware(@Validated @RequestBody HardwareDTO hardwareDTO) {
+        if (hardwareDTO.getId() != null && hardwareService.hardwareByIdExists(hardwareDTO.getId().intValue())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Hardware with id " + hardwareDTO.getId() + " already exists");
+        }
+        Integer newId = hardwareService.saveNewHardware(hardwareDTO);
+        hardwareDTO.setId(newId.longValue());
+        return ResponseEntity.status(HttpStatus.CREATED).body(hardwareDTO);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateHardware(@Validated @RequestBody HardwareDTO hardwareDTO, @PathVariable Integer id) {
-        if (hardwareService.hardwareByIdExists(id)) {
-            Optional<HardwareDTO> updatedHardware = hardwareService.updateHardware(hardwareDTO, id);
-            return ResponseEntity.ok(updatedHardware);
-        } else {
-            return ResponseEntity.notFound().build();
+    public ResponseEntity<HardwareDTO> updateHardware(@Validated @RequestBody HardwareDTO hardwareDTO, @PathVariable Integer id) {
+        if (!hardwareService.hardwareByIdExists(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Hardware with id " + id + " not found");
         }
+        HardwareDTO updated = hardwareService.updateHardware(hardwareDTO, id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Hardware with id " + id + " not found"));
+        return ResponseEntity.ok(updated);
     }
 
     @DeleteMapping("/{id}")
